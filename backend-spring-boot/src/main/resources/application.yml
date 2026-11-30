@@ -1,0 +1,47 @@
+server:
+  port: 8080
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
+spring:
+  jdbc:
+    template:
+      query-timeout: 15s
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:TimeTrack}?sslMode=${DB_SSL_MODE:VERIFY_IDENTITY}&connectionTimeZone=Asia/Kolkata
+    username: ${DB_USER:essl_app}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 10000
+      read-only: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "!local-test"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${ATTENDANCE_JWT_ISSUER}
+          audiences: ${ATTENDANCE_JWT_AUDIENCE}
