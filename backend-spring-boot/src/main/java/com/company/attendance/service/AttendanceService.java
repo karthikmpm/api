@@ -36,9 +36,10 @@ public class AttendanceService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<AttendanceLogDto> getLogs(AttendanceFilter filter, int page, int size) {
+        validateRequest(filter, page, size);
         validateDateRange(filter);
-        int safePage = Math.max(0, page);
-        int safeSize = clampSize(size);
+        int safePage = page;
+        int safeSize = size;
         long offset = (long) safePage * safeSize;
 
         List<AttendanceLogDto> items = repository.findLogs(filter, safeSize, offset);
@@ -48,6 +49,7 @@ public class AttendanceService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<DailyAttendanceSummaryDto> getDailySummary(AttendanceFilter filter, int page, int size) {
+        validateRequest(filter, page, size);
         if (filter.getFromDate() == null && filter.getToDate() == null) {
             LocalDate today = LocalDate.now(ATTENDANCE_ZONE);
             filter.setFromDate(today);
@@ -55,8 +57,8 @@ public class AttendanceService {
         }
         validateDateRange(filter);
 
-        int safePage = Math.max(0, page);
-        int safeSize = clampSize(size);
+        int safePage = page;
+        int safeSize = size;
         long offset = (long) safePage * safeSize;
 
         List<DailyAttendanceSummaryDto> items = repository.findDailySummary(filter, safeSize, offset);
@@ -64,6 +66,7 @@ public class AttendanceService {
         return new PageResponse<DailyAttendanceSummaryDto>(items, safePage, safeSize, total);
     }
 
+    @Transactional(readOnly = true)
     public FilterOptionsDto getFilterOptions() {
         return new FilterOptionsDto(
                 repository.findDistinctDevices(),
@@ -72,6 +75,7 @@ public class AttendanceService {
     }
 
     public String exportLogsAsCsv(AttendanceFilter filter) {
+        validateRequest(filter, 0, 1);
         validateDateRange(filter);
         List<AttendanceLogDto> rows = repository.findLogs(filter, MAX_EXPORT_ROWS + 1, 0);
         if (rows.size() > MAX_EXPORT_ROWS) {
@@ -101,11 +105,23 @@ public class AttendanceService {
         }
     }
 
-    private static int clampSize(int size) {
-        if (size <= 0) {
-            return 50;
+    private static void validateRequest(AttendanceFilter filter, int page, int size) {
+        if (page < 0) {
+            throw new IllegalArgumentException("page must be zero or greater");
         }
-        return Math.min(size, MAX_PAGE_SIZE);
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        validateLength("device", filter.getDevice(), 100);
+        validateLength("verifyMode", filter.getVerifyMode(), 50);
+        validateLength("direction", filter.getDirection(), 20);
+        validateLength("employeeCode", filter.getEmployeeCode(), 50);
+    }
+
+    private static void validateLength(String field, String value, int maxLength) {
+        if (value != null && value.length() > maxLength) {
+            throw new IllegalArgumentException(field + " must be at most " + maxLength + " characters");
+        }
     }
 
     private static String formatDateTime(LocalDateTime dt) {
@@ -118,7 +134,11 @@ public class AttendanceService {
         }
         String safe = value;
         if (!safe.isEmpty()) {
-            char first = safe.charAt(0);
+            int firstContent = 0;
+            while (firstContent < safe.length() && Character.isWhitespace(safe.charAt(firstContent))) {
+                firstContent++;
+            }
+            char first = firstContent < safe.length() ? safe.charAt(firstContent) : '\0';
             if (first == '=' || first == '+' || first == '-' || first == '@'
                     || first == '\t' || first == '\r') {
                 safe = "'" + safe;

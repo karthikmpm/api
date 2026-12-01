@@ -1,4 +1,12 @@
 const API_BASE = process.env.REACT_APP_API_BASE_URL || '';
+let accessTokenProvider = null;
+
+export function configureAttendanceTokenProvider(provider) {
+  if (provider !== null && typeof provider !== 'function') {
+    throw new TypeError('Attendance token provider must be a function or null');
+  }
+  accessTokenProvider = provider;
+}
 
 function buildQuery(params) {
   const search = new URLSearchParams();
@@ -13,9 +21,14 @@ function buildQuery(params) {
 async function fetchAttendance(path, params, accept) {
   const qs = buildQuery(params);
   const url = `${API_BASE}${path}${qs ? `?${qs}` : ''}`;
+  const headers = { Accept: accept };
+  if (accessTokenProvider) {
+    const token = await accessTokenProvider();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
   const response = await fetch(url, {
-    credentials: 'include', // keep session/auth cookies if your internal site uses them
-    headers: { Accept: accept },
+    credentials: 'same-origin',
+    headers,
   });
   if (!response.ok) {
     const errBody = await response.json().catch(() => ({}));

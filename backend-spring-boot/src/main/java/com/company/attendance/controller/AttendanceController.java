@@ -6,8 +6,7 @@ import com.company.attendance.dto.DailyAttendanceSummaryDto;
 import com.company.attendance.dto.FilterOptionsDto;
 import com.company.attendance.dto.PageResponse;
 import com.company.attendance.service.AttendanceService;
-import org.springframework.dao.QueryTimeoutException;
-import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -19,6 +18,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -31,6 +34,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/attendance")
 public class AttendanceController {
+
+        private static final Logger LOGGER = LoggerFactory.getLogger(AttendanceController.class);
 
     private final AttendanceService service;
 
@@ -106,9 +111,16 @@ public class AttendanceController {
                 .body(Collections.singletonMap("error", ex.getMessage()));
     }
 
-    @ExceptionHandler({CannotGetJdbcConnectionException.class, CannotCreateTransactionException.class,
-            QueryTimeoutException.class})
-    public ResponseEntity<Map<String, String>> handleDatabaseUnavailable() {
+        @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+        public ResponseEntity<Map<String, String>> handleInvalidParameter(Exception ex) {
+                return ResponseEntity.badRequest()
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .body(Collections.singletonMap("error", "One or more request parameters are invalid"));
+        }
+
+        @ExceptionHandler({DataAccessException.class, CannotCreateTransactionException.class})
+        public ResponseEntity<Map<String, String>> handleDatabaseUnavailable(Exception ex) {
+                LOGGER.warn("Attendance database request failed", ex);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Collections.singletonMap("error", "Attendance data is temporarily unavailable"));

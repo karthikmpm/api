@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * JDBC repository querying the MySQL AttendanceLogs table populated by
+ * JDBC repository querying the SQL Server AttendanceLogs table populated by
  * eSSL eTimeTrackLite Parallel Database Export.
  */
 @Repository
@@ -55,10 +55,10 @@ public class AttendanceRepository {
 
         String sql = "SELECT id, DownloadDateTime, EmployeeCode, LogDateTime, "
                 + "DeviceShortName, SerialNumber, Direction, VerificationMode, WorkCode, DeviceId "
-                + "FROM AttendanceLogs "
+                + "FROM dbo.AttendanceLogs "
                 + where
                 + " ORDER BY " + orderBy
-                + " LIMIT :limit OFFSET :offset";
+                + " OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY";
 
         return jdbcTemplate.query(sql, params, new AttendanceLogRowMapper());
     }
@@ -66,7 +66,7 @@ public class AttendanceRepository {
     public long countLogs(AttendanceFilter filter) {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String where = buildWhereClause(filter, params);
-        String sql = "SELECT COUNT(*) FROM AttendanceLogs " + where;
+        String sql = "SELECT COUNT(*) FROM dbo.AttendanceLogs " + where;
         Long count = jdbcTemplate.queryForObject(sql, params, Long.class);
         return count != null ? count : 0L;
     }
@@ -78,23 +78,24 @@ public class AttendanceRepository {
         params.addValue("limit", limit);
         params.addValue("offset", offset);
 
-        String firstIn = "MIN(CASE WHEN LOWER(TRIM(Direction)) = 'in' THEN LogDateTime END)";
-        String lastOut = "MAX(CASE WHEN LOWER(TRIM(Direction)) = 'out' THEN LogDateTime END)";
+        String normalizedDirection = "LOWER(LTRIM(RTRIM(Direction)))";
+        String firstIn = "MIN(CASE WHEN " + normalizedDirection + " = 'in' THEN LogDateTime END)";
+        String lastOut = "MAX(CASE WHEN " + normalizedDirection + " = 'out' THEN LogDateTime END)";
         String sql = "SELECT "
-                + "DATE(LogDateTime) AS attendanceDate, "
+            + "CONVERT(date, LogDateTime) AS attendanceDate, "
                 + "EmployeeCode AS employeeCode, "
                 + "MAX(DeviceShortName) AS deviceName, "
                 + firstIn + " AS firstIn, "
                 + lastOut + " AS lastOut, "
                 + "COUNT(DISTINCT LogDateTime) AS totalPunches, "
                 + "CASE WHEN " + lastOut + " > " + firstIn
-                + "     THEN TIMESTAMPDIFF(MINUTE, " + firstIn + ", " + lastOut + ") "
+                + "     THEN DATEDIFF(SECOND, " + firstIn + ", " + lastOut + ") / 60 "
                 + "     ELSE 0 END AS workingMinutes "
-                + "FROM AttendanceLogs "
+                + "FROM dbo.AttendanceLogs "
                 + where
-                + " GROUP BY DATE(LogDateTime), EmployeeCode "
+                + " GROUP BY CONVERT(date, LogDateTime), EmployeeCode "
                 + " ORDER BY attendanceDate DESC, EmployeeCode ASC "
-                + " LIMIT :limit OFFSET :offset";
+                + " OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY";
 
         return jdbcTemplate.query(sql, params, new DailySummaryRowMapper());
     }
@@ -103,23 +104,23 @@ public class AttendanceRepository {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String where = buildWhereClause(filter, params);
         String sql = "SELECT COUNT(*) FROM ("
-                + "SELECT 1 FROM AttendanceLogs " + where
-                + " GROUP BY DATE(LogDateTime), EmployeeCode"
+                + "SELECT 1 FROM dbo.AttendanceLogs " + where
+                + " GROUP BY CONVERT(date, LogDateTime), EmployeeCode"
                 + ") summary_rows";
         Long count = jdbcTemplate.queryForObject(sql, params, Long.class);
         return count != null ? count : 0L;
     }
 
     public List<String> findDistinctDevices() {
-        String sql = "SELECT DISTINCT DeviceShortName FROM AttendanceLogs "
-                + "WHERE DeviceShortName IS NOT NULL AND TRIM(DeviceShortName) <> '' "
+        String sql = "SELECT DISTINCT DeviceShortName FROM dbo.AttendanceLogs "
+                + "WHERE DeviceShortName IS NOT NULL AND LTRIM(RTRIM(DeviceShortName)) <> '' "
                 + "ORDER BY DeviceShortName ASC";
         return jdbcTemplate.queryForList(sql, new MapSqlParameterSource(), String.class);
     }
 
     public List<String> findDistinctVerifyModes() {
-        String sql = "SELECT DISTINCT VerificationMode FROM AttendanceLogs "
-                + "WHERE VerificationMode IS NOT NULL AND TRIM(VerificationMode) <> '' "
+        String sql = "SELECT DISTINCT VerificationMode FROM dbo.AttendanceLogs "
+                + "WHERE VerificationMode IS NOT NULL AND LTRIM(RTRIM(VerificationMode)) <> '' "
                 + "ORDER BY VerificationMode ASC";
         return jdbcTemplate.queryForList(sql, new MapSqlParameterSource(), String.class);
     }
@@ -144,7 +145,7 @@ public class AttendanceRepository {
             params.addValue("verifyMode", filter.getVerifyMode().trim());
         }
         if (hasValue(filter.getDirection())) {
-            where.append(" AND LOWER(TRIM(Direction)) = :direction");
+            where.append(" AND LOWER(LTRIM(RTRIM(Direction))) = :direction");
             params.addValue("direction", normalizeDirectionFilter(filter.getDirection()));
         }
         if (filter.getEmployeeCode() != null && !filter.getEmployeeCode().trim().isEmpty()) {

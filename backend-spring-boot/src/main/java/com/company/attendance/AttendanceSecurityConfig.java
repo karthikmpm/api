@@ -19,11 +19,12 @@ public class AttendanceSecurityConfig {
     SecurityFilterChain productionSecurity(HttpSecurity http,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
             @Value("${spring.security.oauth2.resourceserver.jwt.audiences}") String audience,
-            @Value("${DB_SSL_MODE:VERIFY_IDENTITY}") String databaseSslMode) throws Exception {
+            @Value("${DB_ENCRYPT:true}") boolean databaseEncrypt,
+            @Value("${DB_TRUST_SERVER_CERTIFICATE:false}") boolean trustServerCertificate) throws Exception {
         if (!issuer.startsWith("https://") || audience.isBlank()) {
             throw new IllegalArgumentException("Configure an HTTPS JWT issuer and an attendance token audience");
         }
-        if (!"VERIFY_IDENTITY".equals(databaseSslMode)) {
+        if (!databaseEncrypt || trustServerCertificate) {
             throw new IllegalArgumentException("Verify the attendance database TLS certificate and hostname");
         }
         return configure(http)
@@ -39,7 +40,7 @@ public class AttendanceSecurityConfig {
     @Profile("local-test")
     SecurityFilterChain localTestSecurity(HttpSecurity http,
             @Value("${server.address}") String address,
-            @Value("${DB_HOST:127.0.0.1}") String databaseHost) throws Exception {
+            @Value("${DB_HOST}") String databaseHost) throws Exception {
         if (!"127.0.0.1".equals(address) || !"127.0.0.1".equals(databaseHost)) {
             throw new IllegalArgumentException("The local-test profile requires loopback API and database addresses");
         }

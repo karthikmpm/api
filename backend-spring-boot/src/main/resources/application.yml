@@ -1,19 +1,31 @@
 server:
   port: 8080
   address: ${SERVER_ADDRESS:127.0.0.1}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   jdbc:
     template:
       query-timeout: 15s
   datasource:
-    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:TimeTrack}?sslMode=${DB_SSL_MODE:VERIFY_IDENTITY}&connectionTimeZone=Asia/Kolkata
-    username: ${DB_USER:essl_app}
+    url: jdbc:sqlserver://${DB_HOST}:${DB_PORT:1433};databaseName=${DB_NAME};encrypt=${DB_ENCRYPT:true};trustServerCertificate=${DB_TRUST_SERVER_CERTIFICATE:false};loginTimeout=10
+    username: ${DB_USER}
     password: ${DB_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
     hikari:
       maximum-pool-size: 10
       connection-timeout: 10000
+      validation-timeout: 5000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: AttendanceApiPool
       read-only: true
 
 management:

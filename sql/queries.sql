@@ -1,6 +1,7 @@
 -- ============================================================================
--- Reference SQL Queries (MySQL 8+ / MariaDB 10.3+)
--- Use these directly if your Java backend uses JDBC / MyBatis / JPA Native
+-- Reference SQL Server queries.
+-- The :parameter syntax is for Spring/JDBC named parameters; replace with
+-- your driver's parameter syntax when running these directly in SSMS.
 -- ============================================================================
 
 -- 1. Raw Device Logs (with optional filters, sorting, and pagination)
@@ -14,39 +15,39 @@ SELECT
     SerialNumber     AS serialNumber,
     Direction        AS direction,
     CASE
-        WHEN LOWER(TRIM(Direction)) = 'in'  THEN 'Check-In'
-        WHEN LOWER(TRIM(Direction)) = 'out' THEN 'Check-Out'
-        ELSE COALESCE(NULLIF(TRIM(Direction), ''), 'Unknown')
+        WHEN LOWER(LTRIM(RTRIM(Direction))) = 'in'  THEN 'Check-In'
+        WHEN LOWER(LTRIM(RTRIM(Direction))) = 'out' THEN 'Check-Out'
+        ELSE COALESCE(NULLIF(LTRIM(RTRIM(Direction)), ''), 'Unknown')
     END              AS attState,
     VerificationMode AS verifyMode,
     WorkCode         AS workCode,
     DeviceId         AS deviceId
-FROM AttendanceLogs
+FROM dbo.AttendanceLogs
 WHERE (:fromDateTime IS NULL OR LogDateTime >= :fromDateTime)
   AND (:toDateTime   IS NULL OR LogDateTime <  :toDateTime)
   AND (:device       IS NULL OR DeviceShortName = :device)
   AND (:verifyMode   IS NULL OR VerificationMode = :verifyMode)
-  AND (:direction    IS NULL OR LOWER(TRIM(Direction)) = LOWER(:direction))
-  AND (:employeeCode IS NULL OR EmployeeCode LIKE CONCAT('%', :employeeCode, '%'))
+    AND (:direction    IS NULL OR LOWER(LTRIM(RTRIM(Direction))) = LOWER(:direction))
+    AND (:employeeCode IS NULL OR EmployeeCode LIKE '%' + :employeeCode + '%')
 ORDER BY LogDateTime DESC, id DESC
-LIMIT :limit OFFSET :offset;
+OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY;
 
 
 -- 2. Daily Attendance Summary (First In, Last Out, Working Hours per Employee per Day)
 WITH daily_punches AS (
     SELECT
-        DATE(LogDateTime) AS attendanceDate,
+        CONVERT(date, LogDateTime) AS attendanceDate,
         EmployeeCode AS employeeCode,
         MAX(DeviceShortName) AS deviceName,
-        MIN(CASE WHEN LOWER(TRIM(Direction)) = 'in' THEN LogDateTime END) AS firstIn,
-        MAX(CASE WHEN LOWER(TRIM(Direction)) = 'out' THEN LogDateTime END) AS lastOut,
+        MIN(CASE WHEN LOWER(LTRIM(RTRIM(Direction))) = 'in' THEN LogDateTime END) AS firstIn,
+        MAX(CASE WHEN LOWER(LTRIM(RTRIM(Direction))) = 'out' THEN LogDateTime END) AS lastOut,
         COUNT(DISTINCT LogDateTime) AS totalPunches
-    FROM AttendanceLogs
+    FROM dbo.AttendanceLogs
     WHERE (:fromDateTime IS NULL OR LogDateTime >= :fromDateTime)
       AND (:toDateTime IS NULL OR LogDateTime < :toDateTime)
       AND (:device IS NULL OR DeviceShortName = :device)
-      AND (:employeeCode IS NULL OR EmployeeCode LIKE CONCAT('%', :employeeCode, '%'))
-    GROUP BY DATE(LogDateTime), EmployeeCode
+            AND (:employeeCode IS NULL OR EmployeeCode LIKE '%' + :employeeCode + '%')
+        GROUP BY CONVERT(date, LogDateTime), EmployeeCode
 )
 SELECT
     attendanceDate,
@@ -59,21 +60,21 @@ SELECT
     lastOut AS lastCheckOut,
     totalPunches,
     CASE
-        WHEN lastOut > firstIn THEN TIMESTAMPDIFF(MINUTE, firstIn, lastOut)
+        WHEN lastOut > firstIn THEN DATEDIFF(SECOND, firstIn, lastOut) / 60
         ELSE 0
     END AS workingMinutes
 FROM daily_punches
 ORDER BY attendanceDate DESC, EmployeeCode ASC
-LIMIT :limit OFFSET :offset;
+OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY;
 
 
 -- 3. Filter Dropdown Options (Devices & Verify Modes)
 SELECT DISTINCT DeviceShortName
-FROM AttendanceLogs
-WHERE DeviceShortName IS NOT NULL AND TRIM(DeviceShortName) <> ''
+FROM dbo.AttendanceLogs
+WHERE DeviceShortName IS NOT NULL AND LTRIM(RTRIM(DeviceShortName)) <> ''
 ORDER BY DeviceShortName ASC;
 
 SELECT DISTINCT VerificationMode
-FROM AttendanceLogs
-WHERE VerificationMode IS NOT NULL AND TRIM(VerificationMode) <> ''
+FROM dbo.AttendanceLogs
+WHERE VerificationMode IS NOT NULL AND LTRIM(RTRIM(VerificationMode)) <> ''
 ORDER BY VerificationMode ASC;
