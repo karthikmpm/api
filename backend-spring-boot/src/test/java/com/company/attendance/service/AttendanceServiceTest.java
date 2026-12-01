@@ -2,7 +2,7 @@ package com.company.attendance.service;
 
 import com.company.attendance.dto.AttendanceFilter;
 import com.company.attendance.dto.AttendanceLogDto;
-import com.company.attendance.repository.AttendanceRepository;
+import com.company.attendance.repository.AttendanceDataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,12 +20,12 @@ import static org.mockito.Mockito.when;
 
 class AttendanceServiceTest {
 
-    private AttendanceRepository repository;
+    private AttendanceDataRepository repository;
     private AttendanceService service;
 
     @BeforeEach
     void setUp() {
-        repository = mock(AttendanceRepository.class);
+        repository = mock(AttendanceDataRepository.class);
         service = new AttendanceService(repository);
     }
 

@@ -68,6 +68,8 @@ From the repository root, run this in PowerShell:
 .\testing\start-local-test.ps1
 ```
 
+If you do not have SQL Server access yet and only need to exercise the API routes in Postman, run `./testing/start-local-test.ps1 -Demo`. This binds only to `127.0.0.1:8080`, uses fixed synthetic records, needs no database credentials, and requires no token. Stop it with Enter in that PowerShell window. **Demo mode is for local API-contract testing only; it is not the SQL Server API and must never be deployed.** Use the documented SQL Server setup for real integration testing.
+
 The launcher builds the API and connects to an existing loopback SQL Server database. Before running it, apply the schema and sample data, then set `DB_HOST=127.0.0.1`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the PowerShell session. `DB_PORT` defaults to `1433`; the local launcher defaults to trusting the local SQL Server certificate. Keep the PowerShell window open while testing. Press Enter to stop the API. Use `-ApiPort 8081` if port 8080 is occupied.
 
 If you only need to generate the JAR and do not have SQL Server credentials ready yet, run `./testing/start-local-test.ps1 -BuildOnly`. To launch interactively, run the script without `-BuildOnly`; it prompts for missing connection settings and masks the password input.

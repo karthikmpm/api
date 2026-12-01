@@ -15,7 +15,7 @@ public class AttendanceSecurityConfig {
     private static final String ATTENDANCE_ENDPOINTS = "/api/v1/attendance/**";
 
     @Bean
-    @Profile("!local-test")
+    @Profile("!local-test & !demo")
     SecurityFilterChain productionSecurity(HttpSecurity http,
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
             @Value("${spring.security.oauth2.resourceserver.jwt.audiences}") String audience,
@@ -51,6 +51,22 @@ public class AttendanceSecurityConfig {
                         .anyRequest().denyAll())
                 .build();
     }
+
+            @Bean
+            @Profile("demo")
+            SecurityFilterChain demoSecurity(HttpSecurity http,
+                @Value("${server.address}") String address) throws Exception {
+            if (!"127.0.0.1".equals(address)) {
+                throw new IllegalArgumentException("The demo profile must bind to 127.0.0.1 only");
+            }
+            return configure(http)
+                .authorizeHttpRequests(auth -> auth
+                    .requestMatchers("/actuator/health/liveness", "/actuator/health/readiness",
+                        ATTENDANCE_ENDPOINTS)
+                    .permitAll()
+                    .anyRequest().denyAll())
+                .build();
+            }
 
     private HttpSecurity configure(HttpSecurity http) {
         return http.cors(Customizer.withDefaults())

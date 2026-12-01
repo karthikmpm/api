@@ -4,7 +4,8 @@ param(
     [ValidateRange(1024, 65535)]
     [int]$ApiPort = 8080,
     [switch]$Verify,
-    [switch]$BuildOnly
+    [switch]$BuildOnly,
+    [switch]$Demo
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,27 +56,29 @@ try {
         return
     }
 
-    if (!$env:DB_HOST) {
+    if (!$Demo -and !$env:DB_HOST) {
         $hostInput = Read-Host 'SQL Server host (local-test requires 127.0.0.1; press Enter for default)'
         $env:DB_HOST = if ([string]::IsNullOrWhiteSpace($hostInput)) { '127.0.0.1' } else { $hostInput.Trim() }
     }
-    if (!$env:DB_NAME) { $env:DB_NAME = Read-Host 'SQL Server database name' }
-    if (!$env:DB_USER) { $env:DB_USER = Read-Host 'SQL Server username' }
-    if (!$env:DB_PASSWORD) {
+    if (!$Demo -and !$env:DB_NAME) { $env:DB_NAME = Read-Host 'SQL Server database name' }
+    if (!$Demo -and !$env:DB_USER) { $env:DB_USER = Read-Host 'SQL Server username' }
+    if (!$Demo -and !$env:DB_PASSWORD) {
         $securePassword = Read-Host 'SQL Server password' -AsSecureString
         $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
         try { $env:DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer) }
         finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer) }
     }
-    if (!$env:DB_HOST -or !$env:DB_NAME -or !$env:DB_USER -or !$env:DB_PASSWORD) {
+    if (!$Demo -and (!$env:DB_HOST -or !$env:DB_NAME -or !$env:DB_USER -or !$env:DB_PASSWORD)) {
         throw 'SQL Server host, database name, username, and password are required to start the API.'
     }
-    if ($env:DB_HOST -ne '127.0.0.1') {
+    if (!$Demo -and $env:DB_HOST -ne '127.0.0.1') {
         throw 'The local-test profile only permits DB_HOST=127.0.0.1. Use a local SQL Server instance.'
     }
+    $profile = if ($Demo) { 'demo' } else { 'local-test' }
+    if ($Demo) { $env:DB_HOST = '127.0.0.1' }
 
     $api = Start-Process $java -ArgumentList @(
-        '-jar', ('"{0}"' -f $jar), '--spring.profiles.active=local-test',
+        '-jar', ('"{0}"' -f $jar), "--spring.profiles.active=$profile",
         '--server.address=127.0.0.1', "--server.port=$ApiPort"
     ) -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/api.out" -RedirectStandardError "$run/api.err"
     $base = "http://127.0.0.1:$ApiPort/api/v1/attendance"
@@ -100,11 +103,16 @@ try {
             $csv.Headers['Cache-Control'] -notmatch 'no-store') {
             throw 'One or more attendance smoke checks failed.'
         }
-        Write-Host 'Passed attendance endpoints, SQL Server readiness, and no-store response checks.'
+        Write-Host 'Passed attendance endpoints, API readiness, and no-store response checks.'
         return
     }
 
-    Write-Host 'Local attendance API is ready against SQL Server. Open these URLs in Chrome:'
+    if ($Demo) {
+        Write-Host 'Local demo API is ready with fixed synthetic records only (no SQL Server).'
+    } else {
+        Write-Host 'Local attendance API is ready against SQL Server.'
+    }
+    Write-Host 'Open these URLs in Postman:'
     Write-Host "$base/logs?$query"
     Write-Host "$base/daily-summary?$query"
     Write-Host "$base/filters"

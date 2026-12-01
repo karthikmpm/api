@@ -50,10 +50,27 @@ app:
 spring:
   config:
     activate:
-      on-profile: "!local-test"
+      on-profile: "!local-test & !demo"
   security:
     oauth2:
       resourceserver:
         jwt:
           issuer-uri: ${ATTENDANCE_JWT_ISSUER}
           audiences: ${ATTENDANCE_JWT_AUDIENCE}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: demo
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState

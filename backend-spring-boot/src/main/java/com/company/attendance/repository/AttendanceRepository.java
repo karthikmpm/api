@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.context.annotation.Profile;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -23,7 +24,8 @@ import java.util.Map;
  * eSSL eTimeTrackLite Parallel Database Export.
  */
 @Repository
-public class AttendanceRepository {
+@Profile("!demo")
+public class AttendanceRepository implements AttendanceDataRepository {
 
     private static final Map<String, String> SORT_COLUMNS;
 

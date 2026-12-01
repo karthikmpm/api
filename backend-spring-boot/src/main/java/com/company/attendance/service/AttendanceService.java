@@ -5,7 +5,7 @@ import com.company.attendance.dto.AttendanceLogDto;
 import com.company.attendance.dto.DailyAttendanceSummaryDto;
 import com.company.attendance.dto.FilterOptionsDto;
 import com.company.attendance.dto.PageResponse;
-import com.company.attendance.repository.AttendanceRepository;
+import com.company.attendance.repository.AttendanceDataRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,9 +28,9 @@ public class AttendanceService {
     private static final DateTimeFormatter CSV_DT_FORMATTER =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final AttendanceRepository repository;
+    private final AttendanceDataRepository repository;
 
-    public AttendanceService(AttendanceRepository repository) {
+    public AttendanceService(AttendanceDataRepository repository) {
         this.repository = repository;
     }
 
